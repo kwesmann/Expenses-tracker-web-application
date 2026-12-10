@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stay By Plan — Smart Expense Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
+    <div class="bg-orb bg-orb-2" aria-hidden="true"></div>
+
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 28 28" fill="none">
+                        <rect x="2" y="2" width="24" height="24" rx="7" fill="url(#brandGrad)"/>
+                        <path d="M8.5 17.5L12.5 13L15.5 15.5L20 10" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="20" cy="10" r="1.8" fill="#fff"/>
+                        <defs>
+                            <linearGradient id="brandGrad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#10b981"/>
+                                <stop offset="1" stop-color="#059669"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <div>
+                    <h1>Stay By Plan</h1>
+                    <span class="brand-sub">Personal Cashflow &amp; Budget Studio</span>
+                </div>
+            </div>
+
+            <div class="topbar-controls">
+                <div class="period-switcher" role="group" aria-label="Time period selector">
+                    <button type="button" class="icon-btn" id="prev-month-btn" title="Previous month" aria-label="Previous month">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12.5 5L7.5 10l5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <button type="button" class="period-label-btn" id="period-toggle-btn" title="Toggle between selected month and All Time">
+                        <span id="period-label">Loading...</span>
+                    </button>
+                    <button type="button" class="icon-btn" id="next-month-btn" title="Next month" aria-label="Next month">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7.5 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <button type="button" class="pill-btn-sm" id="all-time-btn">All Time</button>
+                </div>
+
+                <div class="action-cluster">
+                    <button type="button" class="ghost-btn" id="export-btn" title="Download filtered expenses as CSV">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 3.5v9m0 0l-3.5-3.5M10 12.5l3.5-3.5M4 14.5v1a1.5 1.5 0 001.5 1.5h9a1.5 1.5 0 001.5-1.5v-1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span>Export</span>
+                    </button>
+
+                    <button type="button" class="icon-btn" id="theme-toggle-btn" title="Switch Light/Dark theme" aria-label="Switch theme">
+                        <svg id="theme-icon-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+                            <circle cx="10" cy="10" r="3.5"/>
+                            <path d="M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1.1 1.1M14.2 14.2l1.1 1.1M15.3 4.7l-1.1 1.1M5.8 14.2l-1.1 1.1" stroke-linecap="round"/>
+                        </svg>
+                        <svg id="theme-icon-moon" class="hidden" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+                            <path d="M16.5 11.8A6.5 6.5 0 018.2 3.5a6.5 6.5 0 108.3 8.3z" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+
+                    <button type="button" class="primary-btn" id="focus-add-btn">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4.5v11M4.5 10h11" stroke-linecap="round"/></svg>
+                        <span>New Expense</span>
+                        <kbd>N</kbd>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="shell">
+        <!-- KPI Strip -->
+        <section class="kpi-grid" aria-label="Spending summary">
+            <article class="kpi-card kpi-hero">
+                <div class="kpi-top">
+                    <span class="kpi-label" id="kpi-spent-label">Total Spent</span>
+                    <span class="trend-badge" id="kpi-delta-badge">—</span>
+                </div>
+                <div class="kpi-value" id="kpi-total-spent">GH₵ {{ "%.2f"|format(total) }}</div>
+                <p class="kpi-meta" id="kpi-spent-meta">Across all recorded activity</p>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Monthly Plan</span>
+                    <button type="button" class="link-btn" id="edit-budget-btn">Edit Plan</button>
+                </div>
+                <div class="kpi-value" id="kpi-remaining-budget">GH₵ {{ "%.2f"|format(monthly_budget) }}</div>
+                <div class="budget-track" aria-hidden="true">
+                    <div class="budget-fill" id="budget-progress-bar" style="width: 0%"></div>
+                </div>
+                <p class="kpi-meta" id="kpi-budget-meta">of GH₵ {{ "%.2f"|format(monthly_budget) }} target</p>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Top Category</span>
+                    <span class="kpi-chip" id="kpi-top-pct">—</span>
+                </div>
+                <div class="kpi-value kpi-value-sm" id="kpi-top-category">No data yet</div>
+                <p class="kpi-meta" id="kpi-top-meta">Add an expense to see breakdown</p>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Daily Pace</span>
+                    <span class="kpi-chip" id="kpi-tx-count">0 items</span>
+                </div>
+                <div class="kpi-value kpi-value-sm" id="kpi-daily-avg">GH₵ 0.00</div>
+                <p class="kpi-meta" id="kpi-daily-meta">Average per active spending day</p>
+            </article>
+        </section>
+
+        <!-- Analytics Bento Grid -->
+        <section class="analytics-grid" aria-label="Visual spending analytics">
+            <article class="card chart-card">
+                <div class="card-head">
+                    <div>
+                        <h2>Category Mix</h2>
+                        <p class="card-sub">Click a slice or row to filter expenses</p>
+                    </div>
+                    <button type="button" class="pill-btn-sm hidden" id="clear-cat-filter-btn">Clear filter</button>
+                </div>
+
+                <div class="donut-layout" id="donut-layout">
+                    <div class="donut-wrap">
+                        <svg id="donut-svg" viewBox="0 0 220 220" role="img" aria-label="Spending by category donut chart"></svg>
+                        <div class="donut-center">
+                            <span class="donut-center-label" id="donut-center-label">Total</span>
+                            <strong class="donut-center-value" id="donut-center-value">GH₵ 0.00</strong>
+                            <span class="donut-center-sub" id="donut-center-sub">0%</span>
+                        </div>
+                    </div>
+                    <div class="legend-list" id="category-legend"></div>
+                </div>
+            </article>
+
+            <article class="card chart-card">
+                <div class="card-head">
+                    <div>
+                        <h2 id="trend-title">Daily Spending Pulse</h2>
+                        <p class="card-sub" id="trend-subtitle">Hover bars to inspect daily totals</p>
+                    </div>
+                    <span class="pace-legend" id="pace-legend">
+                        <span class="pace-dot"></span> Avg active day
+                    </span>
+                </div>
+
+                <div class="trend-wrap" id="trend-wrap">
+                    <svg id="trend-svg" preserveAspectRatio="none" role="img" aria-label="Spending trend chart"></svg>
+                    <div class="chart-tooltip hidden" id="chart-tooltip"></div>
+                </div>
+            </article>
+        </section>
+
+        <!-- Interactive Workspace: Quick Add + Ledger -->
+        <section class="workspace-grid">
+            <aside class="card form-card" id="quick-add-card">
+                <div class="card-head">
+                    <div>
+                        <h2>Log Expense</h2>
+                        <p class="card-sub">Fast entry with smart defaults</p>
+                    </div>
+                </div>
+
+                <form action="{{ url_for('add_expense') }}" method="POST" id="expense-form" novalidate>
+                    <div class="field">
+                        <label for="title">What did you spend on?</label>
+                        <input id="title" name="title" type="text" maxlength="120" placeholder="e.g. Waakye lunch, Bolt ride, ECG prepaid" required autocomplete="off">
+                    </div>
+
+                    <div class="field">
+                        <div class="field-row">
+                            <label for="amount">Amount (GH₵)</label>
+                            <div class="quick-amounts" aria-label="Quick add amounts">
+                                <button type="button" class="amt-chip" data-add="10">+10</button>
+                                <button type="button" class="amt-chip" data-add="25">+25</button>
+                                <button type="button" class="amt-chip" data-add="50">+50</button>
+                                <button type="button" class="amt-chip" data-add="100">+100</button>
+                            </div>
+                        </div>
+                        <div class="currency-input">
+                            <span class="currency-prefix">GH₵</span>
+                            <input id="amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>Category</label>
+                        <input type="hidden" id="category" name="category" value="Food">
+                        <div class="category-picker" id="form-category-picker" role="radiogroup" aria-label="Expense category"></div>
+                    </div>
+
+                    <div class="field-split">
+                        <div class="field">
+                            <label for="date">Date</label>
+                            <input id="date" name="date" type="date" value="{{ today }}" required>
+                        </div>
+                        <div class="field">
+                            <label for="notes">Note <span class="opt">(optional)</span></label>
+                            <input id="notes" name="notes" type="text" maxlength="240" placeholder="Vendor or detail">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="submit-btn" id="submit-expense-btn">
+                        <span>Record Expense</span>
+                    </button>
+                </form>
+            </aside>
+
+            <section class="card ledger-card" aria-label="Expense transactions">
+                <div class="ledger-header">
+                    <div>
+                        <h2>Transactions</h2>
+                        <p class="card-sub" id="ledger-summary-sub">Showing 0 transactions</p>
+                    </div>
+                    <div class="filtered-pill" id="filtered-total-pill">GH₵ 0.00</div>
+                </div>
+
+                <div class="ledger-toolbar">
+                    <div class="search-box">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <circle cx="9" cy="9" r="5.5"/>
+                            <path d="M13.5 13.5L17 17" stroke-linecap="round"/>
+                        </svg>
+                        <input id="search-input" type="search" placeholder="Search name, note, or category... (press /)" autocomplete="off">
+                    </div>
+
+                    <select id="sort-select" aria-label="Sort expenses">
+                        <option value="date_desc">Newest first</option>
+                        <option value="date_asc">Oldest first</option>
+                        <option value="amount_desc">Highest amount</option>
+                        <option value="amount_asc">Lowest amount</option>
+                        <option value="title_asc">Name (A–Z)</option>
+                    </select>
+                </div>
+
+                <div class="filter-pills" id="filter-pills" role="tablist" aria-label="Filter by category"></div>
+
+                <div class="tx-list" id="tx-list">
+                    <!-- Populated interactively by script.js -->
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <!-- Edit Expense Modal -->
+    <div class="modal-backdrop hidden" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3 id="edit-modal-title">Edit Expense</h3>
+                <button type="button" class="icon-btn" id="close-edit-modal" aria-label="Close modal">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+            <form id="edit-form" novalidate>
+                <input type="hidden" id="edit-id">
+                <div class="field">
+                    <label for="edit-title">Expense name</label>
+                    <input id="edit-title" type="text" maxlength="120" required>
+                </div>
+                <div class="field-split">
+                    <div class="field">
+                        <label for="edit-amount">Amount (GH₵)</label>
+                        <div class="currency-input">
+                            <span class="currency-prefix">GH₵</span>
+                            <input id="edit-amount" type="number" min="0.01" step="0.01" required>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="edit-date">Date</label>
+                        <input id="edit-date" type="date" required>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="edit-category">Category</label>
+                    <select id="edit-category" required>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="edit-notes">Note</label>
+                    <input id="edit-notes" type="text" maxlength="240" placeholder="Optional note">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="ghost-btn" id="cancel-edit-btn">Cancel</button>
+                    <button type="submit" class="primary-btn">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Monthly Plan / Budget Modal -->
+    <div class="modal-backdrop hidden" id="budget-modal" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
+        <div class="modal-card modal-card-sm">
+            <div class="modal-head">
+                <h3 id="budget-modal-title">Set Monthly Plan</h3>
+                <button type="button" class="icon-btn" id="close-budget-modal" aria-label="Close modal">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5l10 10M15 5L5 15" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+            <form id="budget-form" novalidate>
+                <p class="modal-desc">Choose a monthly spending ceiling to track your pace in real time.</p>
+                <div class="field">
+                    <label for="budget-input">Monthly target (GH₵)</label>
+                    <div class="currency-input">
+                        <span class="currency-prefix">GH₵</span>
+                        <input id="budget-input" type="number" min="1" step="1" required>
+                    </div>
+                </div>
+                <div class="budget-presets">
+                    <button type="button" class="amt-chip" data-budget="1500">GH₵ 1,500</button>
+                    <button type="button" class="amt-chip" data-budget="2500">GH₵ 2,500</button>
+                    <button type="button" class="amt-chip" data-budget="4000">GH₵ 4,000</button>
+                    <button type="button" class="amt-chip" data-budget="6000">GH₵ 6,000</button>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="ghost-btn" id="cancel-budget-btn">Cancel</button>
+                    <button type="submit" class="primary-btn">Update Plan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+    <script>
+        window.__INITIAL_CATEGORIES__ = {{ categories|tojson }};
+        window.__INITIAL_BUDGET__ = {{ monthly_budget|tojson }};
+        window.__TODAY__ = {{ today|tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
